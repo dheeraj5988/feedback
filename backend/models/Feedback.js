@@ -21,6 +21,10 @@ const feedbackSchema = new mongoose.Schema({
     required: [true, 'Message is required'],
     minlength: [10, 'Message must be at least 10 characters long']
   },
+  sessionId: {
+    type: String,
+    required: true
+  },
   likes: {
     type: Number,
     default: 0

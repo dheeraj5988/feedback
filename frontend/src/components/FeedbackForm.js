@@ -1,11 +1,28 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { createFeedback } from '../services/FeedbackService';
+
+const USER_SESSION_ID_KEY = 'userSessionId';
+
+/**
+ * Generates or retrieves user session ID from localStorage
+ * Format: 'user_' + timestamp + '_' + random string
+ * @returns {string} - Session ID
+ */
+const getOrCreateSessionId = () => {
+  let storedSessionId = localStorage.getItem(USER_SESSION_ID_KEY);
+  if (!storedSessionId) {
+    storedSessionId = 'user_' + Date.now() + '_' + Math.random().toString(36).substr(2, 9);
+    localStorage.setItem(USER_SESSION_ID_KEY, storedSessionId);
+  }
+  return storedSessionId;
+};
 
 /**
  * FeedbackForm component for submitting new feedback
  * @param {Function} onSuccess - Callback function called after successful submission
  */
 const FeedbackForm = ({ onSuccess }) => {
+  const [sessionId, setSessionId] = useState('');
   const [formData, setFormData] = useState({
     name: '',
     email: '',
@@ -14,6 +31,11 @@ const FeedbackForm = ({ onSuccess }) => {
   const [errors, setErrors] = useState({});
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [successMessage, setSuccessMessage] = useState('');
+
+  // Generate or retrieve session ID on mount (persists across page refreshes)
+  useEffect(() => {
+    setSessionId(getOrCreateSessionId());
+  }, []);
 
   /**
    * Validates form data
@@ -81,7 +103,10 @@ const FeedbackForm = ({ onSuccess }) => {
     setSuccessMessage('');
 
     try {
-      await createFeedback(formData);
+      // Include sessionId so backend can associate feedback with this device/user
+      const currentSessionId = sessionId || getOrCreateSessionId();
+      const feedbackData = { ...formData, sessionId: currentSessionId };
+      await createFeedback(feedbackData);
       setSuccessMessage('Feedback submitted successfully!');
       setFormData({
         name: '',

@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { getAllFeedback, filterFeedback, likeFeedback, deleteFeedback } from '../services/FeedbackService';
+import { getAllFeedback, filterFeedback } from '../services/FeedbackService';
 import FeedbackItem from './FeedbackItem';
 
 /**
@@ -81,38 +81,24 @@ const FeedbackList = () => {
   };
 
   /**
-   * Handles like action
-   * @param {string} id - Feedback ID
+   * Refreshes the list after like/unlike (called by FeedbackItem)
    */
-  const handleLike = async (id) => {
-    try {
-      await likeFeedback(id);
-      // Refresh feedback list
-      if (filters.keyword || filters.startDate || filters.endDate) {
-        fetchFilteredFeedback();
-      } else {
-        fetchFeedback();
-      }
-    } catch (error) {
-      console.error('Error liking feedback:', error);
+  const handleLikeUpdate = () => {
+    if (filters.keyword || filters.startDate || filters.endDate) {
+      fetchFilteredFeedback();
+    } else {
+      fetchFeedback();
     }
   };
 
   /**
-   * Handles delete action
-   * @param {string} id - Feedback ID
+   * Refreshes the list after delete (FeedbackItem performs delete via service)
    */
-  const handleDelete = async (id) => {
-    try {
-      await deleteFeedback(id);
-      // Refresh feedback list
-      if (filters.keyword || filters.startDate || filters.endDate) {
-        fetchFilteredFeedback();
-      } else {
-        fetchFeedback();
-      }
-    } catch (error) {
-      console.error('Error deleting feedback:', error);
+  const handleDeleteSuccess = () => {
+    if (filters.keyword || filters.startDate || filters.endDate) {
+      fetchFilteredFeedback();
+    } else {
+      fetchFeedback();
     }
   };
 
@@ -199,8 +185,8 @@ const FeedbackList = () => {
               <FeedbackItem
                 key={item._id}
                 feedback={item}
-                onLike={handleLike}
-                onDelete={handleDelete}
+                onLikeUpdate={handleLikeUpdate}
+                onDeleteSuccess={handleDeleteSuccess}
               />
             ))}
           </div>

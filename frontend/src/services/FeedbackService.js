@@ -47,11 +47,32 @@ export const likeFeedback = async (id) => {
 };
 
 /**
- * Deletes a feedback entry
+ * Decrements the like count for a feedback entry (unlike)
+ * @param {string} id - The feedback ID
+ * @returns {Promise} - Promise resolving to updated feedback
+ */
+export const unlikeFeedback = async (id) => {
+  const response = await axios.patch(`${API_URL}/api/feedback/${id}/unlike`);
+  return response.data;
+};
+
+/**
+ * Deletes a feedback entry. Sends sessionId in body; backend returns 403 if not owner.
  * @param {string} id - The feedback ID
  * @returns {Promise} - Promise resolving to deletion confirmation
+ * @throws {Error} - Throws with message "You can only delete your own feedback" on 403
  */
 export const deleteFeedback = async (id) => {
-  const response = await axios.delete(`${API_URL}/api/feedback/${id}`);
-  return response.data;
+  const sessionId = localStorage.getItem('userSessionId');
+  try {
+    const response = await axios.delete(`${API_URL}/api/feedback/${id}`, {
+      data: { sessionId }
+    });
+    return response.data;
+  } catch (error) {
+    if (error.response && error.response.status === 403 && error.response.data?.message) {
+      throw new Error(error.response.data.message);
+    }
+    throw error;
+  }
 };

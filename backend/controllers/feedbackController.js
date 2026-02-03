@@ -8,7 +8,7 @@ const validator = require('validator');
  */
 const createFeedback = async (req, res) => {
   try {
-    const { name, email, message } = req.body;
+    const { name, email, message, sessionId } = req.body;
 
     // Validation
     if (!name || name.trim().length < 2) {
@@ -23,10 +23,15 @@ const createFeedback = async (req, res) => {
       return res.status(400).json({ error: 'Message must be at least 10 characters long' });
     }
 
+    if (!sessionId || typeof sessionId !== 'string' || !sessionId.trim()) {
+      return res.status(400).json({ error: 'Session ID is required' });
+    }
+
     const feedback = new Feedback({
       name: name.trim(),
       email: email.trim(),
-      message: message.trim()
+      message: message.trim(),
+      sessionId: sessionId.trim()
     });
 
     const savedFeedback = await feedback.save();
@@ -118,19 +123,61 @@ const likeFeedback = async (req, res) => {
 };
 
 /**
- * Deletes a feedback entry
+ * Decrements the like count for a feedback entry (unlike). Likes cannot go below 0.
+ * Uses findByIdAndUpdate to avoid full document validation (e.g. old docs may lack sessionId).
+ * @param {Object} req - Express request object
+ * @param {Object} res - Express response object
+ */
+const unlikeFeedback = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const feedback = await Feedback.findById(id).lean();
+
+    if (!feedback) {
+      return res.status(404).json({ error: 'Feedback not found' });
+    }
+
+    // Decrement likes, but don't go below 0 (update only likes field to avoid validation on old docs)
+    const newLikes = Math.max(0, (feedback.likes || 0) - 1);
+    const updated = await Feedback.findByIdAndUpdate(
+      id,
+      { $set: { likes: newLikes } },
+      { new: true }
+    );
+
+    res.json(updated);
+  } catch (error) {
+    console.error('Error unliking feedback:', error);
+    res.status(500).json({ error: 'Failed to unlike feedback' });
+  }
+};
+
+/**
+ * Deletes a feedback entry. Only allowed if sessionId in request body matches feedback's sessionId.
  * @param {Object} req - Express request object
  * @param {Object} res - Express response object
  */
 const deleteFeedback = async (req, res) => {
   try {
     const { id } = req.params;
-    const feedback = await Feedback.findByIdAndDelete(id);
+    const { sessionId } = req.body;
 
-    if (!feedback) {
-      return res.status(404).json({ error: 'Feedback not found' });
+    if (!sessionId || typeof sessionId !== 'string' || !sessionId.trim()) {
+      return res.status(400).json({ message: 'Session ID is required' });
     }
 
+    const feedback = await Feedback.findById(id);
+
+    if (!feedback) {
+      return res.status(404).json({ message: 'Feedback not found' });
+    }
+
+    // Only allow delete if sessionId matches (user can only delete their own feedback)
+    if (feedback.sessionId !== sessionId.trim()) {
+      return res.status(403).json({ message: 'You can only delete your own feedback' });
+    }
+
+    await Feedback.findByIdAndDelete(id);
     res.json({ message: 'Feedback deleted successfully' });
   } catch (error) {
     console.error('Error deleting feedback:', error);
@@ -143,5 +190,6 @@ module.exports = {
   getAllFeedback,
   filterFeedback,
   likeFeedback,
+  unlikeFeedback,
   deleteFeedback
 };
